@@ -223,6 +223,38 @@ def publish_live():
     print(f"  live 已发布（{stamp}）")
 
 
+
+# ---------- 时代闸：TIPS 近60日斜率 → BEAR/NORMAL（写入 live/era.txt）----------
+def publish_era():
+    p = MACRO / "tips10y_fred.csv"
+    if not p.exists():
+        print("  era: 无 tips 数据，跳过")
+        return
+    vals = []
+    for ln in read_lines(p)[1:]:
+        if not ln.strip() or "," not in ln:
+            continue
+        v = ln.split(",", 1)[1].strip()
+        if v:
+            try:
+                vals.append(float(v))
+            except ValueError:
+                pass
+    if len(vals) < 30:
+        print("  era: tips 数据不足 30，跳过")
+        return
+    recent = vals[-60:]
+    n = len(recent)
+    xm = (n - 1) / 2.0
+    ym = sum(recent) / n
+    den = sum((i - xm) ** 2 for i in range(n))
+    slope = sum((i - xm) * (recent[i] - ym) for i in range(n)) / den if den > 0 else 0.0
+    bear = slope > 0.010
+    LIVE.mkdir(exist_ok=True)
+    (LIVE / "era.txt").write_text(f"{'BEAR' if bear else 'NORMAL'}|{slope:.6f}", encoding="ascii")
+    print(f"  era.txt: {'BEAR' if bear else 'NORMAL'} | 近60日斜率 {slope:+.6f}（阈值 +0.010）")
+
+
 JOBS = [
     ("TIPS", update_tips),
     ("COT ", update_cot),
@@ -240,5 +272,6 @@ if __name__ == "__main__":
         except Exception as e:          # 单源失败不拖垮整次（workflow 保持绿）
             print(f"  ✗ 失败: {type(e).__name__}: {str(e)[:120]}")
     print(f"合计新增 {total} 行")
+    publish_era()
     publish_live()
     print("DONE")
