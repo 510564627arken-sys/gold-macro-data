@@ -1,9 +1,8 @@
 name: macro-data-update
 on:
   schedule:
-    - cron: '30 13 * * *'
-    - cron: '30 15 * * *'
-    - cron: '30 23 * * *'
+    - cron: '0 */6 * * *'      # 每6小时心跳（00/06/12/18 UTC = 北京 08/14/20/02点）
+    - cron: '30 14 * * *'      # FRED 发布后必拉（14:30 UTC = 北京 22:30）
   workflow_dispatch: {}
 
 jobs:
@@ -26,4 +25,5 @@ jobs:
           git config user.email "macro-bot@users.noreply.github.com"
           git add *.csv live
           git diff --cached --quiet || git commit -m "data $(date -u +%Y-%m-%d)"
+          git diff --cached --quiet && git commit --allow-empty -m "heartbeat $(date -u +%Y-%m-%d %H:%M)" || true
           git push
